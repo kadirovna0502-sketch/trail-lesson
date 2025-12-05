@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>3 пробных урока — [Ваш Учебный Центр]</title>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;line-height:1.4;margin:0;background:#f6f7fb;color:#222}
+  .container{max-width:980px;margin:28px auto;padding:20px;background:#fff;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.06)}
+  h1{margin-top:0}
+  .videos{display:grid;grid-template-columns:1fr;gap:18px}
+  video{width:100%;max-height:420px;background:#000;border-radius:6px}
+  .pay-row{display:flex;gap:12px;align-items:center;margin-top:18px}
+  #payBtn{padding:12px 18px;font-size:16px;border:none;border-radius:6px;cursor:pointer;background:#2d8cff;color:#fff}
+  #payBtn[disabled]{opacity:.5;cursor:not-allowed}
+  .small{font-size:13px;color:#666}
+  /* modal form */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+  .modal-inner{background:#fff;padding:20px;border-radius:10px;width:360px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+  .modal-inner input{width:100%;padding:10px;margin:8px 0;border:1px solid #ddd;border-radius:6px}
+  .btn{display:inline-block;padding:10px 14px;border-radius:6px;border:none;background:#2d8cff;color:#fff;cursor:pointer}
+  .status{margin-top:8px;font-size:13px;color:#444}
+  @media(min-width:800px){ .videos{grid-template-columns:repeat(3,1fr)} }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Попробуйте — 3 пробных урока</h1>
+  <p class="small">Просмотрите все 3 урока (минимум 80% каждого), и кнопка оплаты разблокируется. Перед просмотром нужно оставить имя и e-mail.</p>
+
+  <div id="videos" class="videos">
+    <div>
+      <h3>Урок 1 — Вводный</h3>
+      <video id="v1" controls preload="metadata" crossorigin="anonymous">
+        <source src="VIDEO_URL_1.mp4" type="video/mp4">
+        Ваш браузер не поддерживает видео.
+      </video>
+      <div class="status" id="s1">Не просмотрено</div>
+    </div>
+
+    <div>
+      <h3>Урок 2 — Практика</h3>
+      <video id="v2" controls preload="metadata" crossorigin="anonymous">
+        <source src="VIDEO_URL_2.mp4" type="video/mp4">
+        Ваш браузер не поддерживает видео.
+      </video>
+      <div class="status" id="s2">Не просмотрено</div>
+    </div>
+
+    <div>
+      <h3>Урок 3 — Разбор ошибок</h3>
+      <video id="v3" controls preload="metadata" crossorigin="anonymous">
+        <source src="VIDEO_URL_3.mp4" type="video/mp4">
+        Ваш браузер не поддерживает видео.
+      </video>
+      <div class="status" id="s3">Не просмотрено</div>
+    </div>
+  </div>
+
+  <div class="pay-row">
+    <button id="payBtn" disabled>Оплатить полный курс — 30 $</button>
+    <div class="small">Кнопка активируется после просмотра всех трёх уроков на 80%.</div>
+  </div>
+
+  <p class="small" style="margin-top:12px">Уже регистрировались? Система запомнит прогресс в этом браузере.</p>
+</div>
+
+<!-- Registration modal -->
+<div id="modal" class="modal" style="display:block">
+  <div class="modal-inner">
+    <h2>Доступ к пробным урокам</h2>
+    <p class="small">Оставьте имя и e-mail — мы отправим ссылку на материалы и заполнит статистику.</p>
+    <input id="nameField" placeholder="Ваше имя" />
+    <input id="emailField" placeholder="E-mail" />
+    <div style="text-align:right;margin-top:8px">
+      <button id="startBtn" class="btn">Получить доступ</button>
+    </div>
+    <div class="small" style="margin-top:8px">Мы не рассылаем спам. Вы можете отписаться в любой момент.</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  // Настройки
+  const REQUIRED_RATIO = 0.8; // 80% просмотра для каждого видео
+  const VIDEO_IDS = ['v1','v2','v3'];
+  const STATUS_IDS = ['s1','s2','s3'];
+  const STORAGE_KEY = 'trial_views_v1'; // имя в localStorage
+  const CHECKOUT_URL = 'YOUR_CHECKOUT_URL'; // <-- сюда вставьте ссылку на оплату
+
+  // state
+  let state = {
+    user: null,
+    progress: [false,false,false] // viewed enough for v1,v2,v3
+  };
+
+  // load saved
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if(saved){ state = saved; }
+  } catch(e){ /* ignore */ }
+
+  const modal = document.getElementById('modal');
+  const startBtn = document.getElementById('startBtn');
+  const nameField = document.getElementById('nameField');
+  const emailField = document.getElementById('emailField');
+  const payBtn = document.getElementById('payBtn');
+
+  // If user already registered, hide modal and allow play
+  if(state.user && state.user.email){
+    modal.style.display = 'none';
+  } else {
+    modal.style.display = 'flex';
+  }
+
+  startBtn.addEventListener('click', () => {
+    const name = nameField.value.trim();
+    const email = emailField.value.trim();
+    if(!name || !email){ alert('Пожалуйста, заполните имя и e-mail.'); return; }
+    state.user = {name, email, ts: new Date().toISOString()};
+    saveState();
+    modal.style.display = 'none';
+    // сюда можно добавить отправку на сервер / CRM (fetch)
+    // example: fetch('/api/register', {method:'POST', body: JSON.stringify(state.user)})
+  });
+
+  // helper to save state
+  function saveState(){
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){ console.warn('Не удалось сохранить прогресс'); }
+  }
+
+  // Initialize video tracking
+  VIDEO_IDS.forEach((vidId, idx) => {
+    const v = document.getElementById(vidId);
+    const s = document.getElementById(STATUS_IDS[idx]);
+
+    // If already marked as viewed, update status
+    if(state.progress[idx]){
+      s.textContent = 'Просмотрено ✔';
+    } else {
+      s.textContent = 'Не просмотрено';
+    }
+
+    // timeupdate: check ratio
+    v.addEventListener('timeupdate', () => {
+      if(state.progress[idx]) return; // уже отмечено
+      const dur = v.duration || 0;
+      if(dur > 0){
+        const ratio = v.currentTime / dur;
+        if(ratio >= REQUIRED_RATIO){
+          markViewed(idx, s);
+        }
+      }
+    });
+
+    // also mark on ended (in case duration is short)
+    v.addEventListener('ended', () => {
+      if(!state.progress[idx]) markViewed(idx, s);
+    });
+
+    // prevent play until registered
+    v.addEventListener('play', (ev) => {
+      if(!(state.user && state.user.email)){
+        ev.preventDefault();
+        v.pause();
+        modal.style.display = 'flex';
+      }
+    });
+  });
+
+  function markViewed(idx, statusEl){
+    state.progress[idx] = true;
+    statusEl.textContent = 'Просмотрено ✔';
+    saveState();
+    checkAllViewed();
+    // можно отправить на сервер событие "viewed lesson X" для аналитики
+  }
+
+  function checkAllViewed(){
+    if(state.progress.every(x => x)){
+      payBtn.disabled = false;
+      // небольшая визуальная подсказка
+      payBtn.style.boxShadow = '0 6px 18px rgba(45,140,255,.18)';
+      // optional: подсвечиваем текст
+      payBtn.textContent = 'Оплатить полный курс — 30 $';
+    }
+  }
+
+  // on load, check if already all viewed
+  checkAllViewed();
+
+  // pay button -> redirect to checkout (or open stripe checkout)
+  payBtn.addEventListener('click', () => {
+    if(payBtn.disabled) return;
+    // вы можете добавить UTM/параметры с e-mail/name:
+    let url = CHECKOUT_URL;
+    if(state.user && state.user.email){
+      const q = new URLSearchParams({email: state.user.email, name: state.user.name});
+      url += (url.indexOf('?') === -1 ? '?' : '&') + q.toString();
+    }
+    window.location.href = url;
+  });
+})();
+</script>
+
+</body>
+</html>
